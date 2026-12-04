@@ -1,7 +1,7 @@
 import { useState, useEffect } from 'react'
 import { supabase } from './supabase'
 import { useAuth } from './auth'
-import { getAccessibleVehicles } from './fleet'
+import { getAccessibleVehicles, VEHICLE_TYPES } from './fleet'
 import { calcStats, fmt, fmtEur, periodDates } from './stats'
 
 const PERIODS = [
@@ -49,6 +49,18 @@ export default function Stats() {
   function selectAll()  { setSelected(vehicles.map(v => v.id)) }
   function selectNone() { setSelected([]) }
 
+  function selectByType(kind) {
+    setSelected(
+      vehicles
+        .filter(v =>
+          kind === 'car'  ? v.type !== VEHICLE_TYPES.MOTO :
+          kind === 'moto' ? v.type === VEHICLE_TYPES.MOTO :
+          v.type === VEHICLE_TYPES.CAR_AUTO
+        )
+        .map(v => v.id)
+    )
+  }
+
   return (
     <div className="screen">
       <div className="page-header">
@@ -64,6 +76,13 @@ export default function Stats() {
       {/* Vehicle selector */}
       <div className="card">
         <div className="card-title">Транспортные средства</div>
+        <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, marginBottom: 12 }}>
+          <button className="btn btn-ghost btn-sm" onClick={selectAll}>Все</button>
+          <button className="btn btn-ghost btn-sm" onClick={selectNone}>Снять выбор</button>
+          <button className="btn btn-ghost btn-sm" onClick={() => selectByType('car')}>Автомобили</button>
+          <button className="btn btn-ghost btn-sm" onClick={() => selectByType('moto')}>Мотоциклы</button>
+          <button className="btn btn-ghost btn-sm" onClick={() => selectByType('auto')}>Автомат</button>
+        </div>
         {vehicles.map(v => (
           <div key={v.id} className="check-row" onClick={() => toggleVehicle(v.id)}>
             <div className={`check-box ${selected.includes(v.id) ? 'checked' : ''}`}>
