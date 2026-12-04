@@ -1,8 +1,8 @@
 import { useState, useEffect } from 'react'
-import { supabase } from '../lib/supabase'
-import { useAuth } from '../lib/auth'
-import { getAccessibleVehicles, getVehicle, LESSON_TYPES } from '../lib/fleet'
-import { fmt } from '../lib/stats'
+import { supabase } from '.supabase'
+import { useAuth } from './auth'
+import { getAccessibleVehicles, getVehicle, LESSON_TYPES } from './fleet'
+import { fmt } from './stats'
 
 const TABS = [
   { key: 'lessons',   label: 'Занятия' },
