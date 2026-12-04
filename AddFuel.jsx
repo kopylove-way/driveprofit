@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { supabase } from './supabase'
-import { useAuth } from '../lib/auth'
-import { getAccessibleVehicles, getVehicle } from '../lib/fleet'
+import { useAuth } from '../auth'
+import { getAccessibleVehicles, getVehicle } from '../fleet'
 
 export default function AddFuel({ onDone }) {
   const { role, user } = useAuth()
