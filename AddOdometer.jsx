@@ -1,7 +1,7 @@
 import { useState } from 'react'
-import { supabase } from '../lib/supabase'
-import { useAuth } from '../lib/auth'
-import { getAccessibleVehicles } from '../lib/fleet'
+import { supabase } from '../supabase'
+import { useAuth } from '../auth'
+import { getAccessibleVehicles } from '../fleet'
 
 export default function AddOdometer() {
   const { role, user } = useAuth()
