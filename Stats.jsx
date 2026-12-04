@@ -1,8 +1,8 @@
 import { useState, useEffect } from 'react'
-import { supabase } from '../lib/supabase'
-import { useAuth } from '../lib/auth'
-import { getAccessibleVehicles } from '../lib/fleet'
-import { calcStats, fmt, fmtEur, periodDates } from '../lib/stats'
+import { supabase } from '../supabase'
+import { useAuth } from '../auth'
+import { getAccessibleVehicles } from '../fleet'
+import { calcStats, fmt, fmtEur, periodDates } from '../stats'
 
 const PERIODS = [
   { key: 'month', label: 'Месяц' },
