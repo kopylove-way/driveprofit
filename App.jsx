@@ -1,11 +1,11 @@
 import { useState } from 'react'
-import { AuthProvider, useAuth } from './lib/auth'
-import Login from './pages/Login'
-import Stats from './pages/Stats'
-import AddLesson from './pages/AddLesson'
-import AddFuel from './pages/AddFuel'
-import AddOdometer from './pages/AddOdometer'
-import History from './pages/History'
+import { AuthProvider, useAuth } from './auth'
+import Login from './Login'
+import Stats from './Stats'
+import AddLesson from './AddLesson'
+import AddFuel from './AddFuel'
+import AddOdometer from './AddOdometer'
+import History from './History'
 
 function Inner() {
   const { user, loading, signOut } = useAuth()
