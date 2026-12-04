@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { useAuth } from '../lib/auth'
+import { useAuth } from './auth'
 
 export default function Login() {
   const { signIn } = useAuth()
