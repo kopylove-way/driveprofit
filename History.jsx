@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react'
-import { supabase } from '.supabase'
+import { supabase } from './supabase'
 import { useAuth } from './auth'
 import { getAccessibleVehicles, getVehicle, LESSON_TYPES } from './fleet'
 import { fmt } from './stats'
