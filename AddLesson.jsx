@@ -1,7 +1,7 @@
 import { useState } from 'react'
-import { supabase } from '../lib/supabase'
-import { useAuth } from '../lib/auth'
-import { getAccessibleVehicles, getVehicle, LESSON_TYPES, DEFAULT_PRICES, VEHICLE_TYPES } from '../lib/fleet'
+import { supabase } from '../supabase'
+import { useAuth } from '../auth'
+import { getAccessibleVehicles, getVehicle, LESSON_TYPES, DEFAULT_PRICES, VEHICLE_TYPES } from '../fleet'
 
 export default function AddLesson({ onDone }) {
   const { role, user } = useAuth()
