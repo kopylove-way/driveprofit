@@ -1,7 +1,7 @@
 import { useState, useEffect } from 'react'
 import { supabase } from '../lib/supabase'
 import { useAuth } from '../lib/auth'
-import { getAccessibleVehicles } from '../lib/fleet'
+import { getAccessibleVehicles, VEHICLE_TYPES } from '../lib/fleet'
 import { calcStats, fmt, fmtEur, periodDates } from '../lib/stats'
 
 const PERIODS = [
@@ -9,6 +9,14 @@ const PERIODS = [
   { key: 'year',  label: 'Год'   },
   { key: 'all',   label: 'Всё время' },
   { key: 'custom',label: 'Период' },
+]
+
+const FILTERS = [
+  { key: 'all',    label: 'Все' },
+  { key: 'none',   label: 'Снять' },
+  { key: 'cars',   label: 'Автомобили' },
+  { key: 'auto',   label: 'Автомат' },
+  { key: 'moto',   label: 'Мотоциклы' },
 ]
 
 export default function Stats() {
@@ -29,7 +37,6 @@ export default function Stats() {
     setLoading(true)
     const { from: f, to: t } = periodDates(period, from, to)
     const ids = selected
-
     const [l, fu, od] = await Promise.all([
       supabase.from('lessons').select('amount').in('vehicle_id', ids)
         .gte('recorded_at', f).lte('recorded_at', t),
@@ -46,27 +53,33 @@ export default function Stats() {
     setSelected(prev => prev.includes(id) ? prev.filter(x => x !== id) : [...prev, id])
   }
 
-  function selectAll()  { setSelected(vehicles.map(v => v.id)) }
-  function selectNone() { setSelected([]) }
+  function applyFilter(key) {
+    if (key === 'all')  return setSelected(vehicles.map(v => v.id))
+    if (key === 'none') return setSelected([])
+    if (key === 'cars') return setSelected(vehicles.filter(v => v.type !== VEHICLE_TYPES.MOTO).map(v => v.id))
+    if (key === 'auto') return setSelected(vehicles.filter(v => v.type === VEHICLE_TYPES.CAR_AUTO).map(v => v.id))
+    if (key === 'moto') return setSelected(vehicles.filter(v => v.type === VEHICLE_TYPES.MOTO).map(v => v.id))
+  }
 
   return (
     <div className="screen">
       <div className="page-header">
         <div className="page-title">Статистика</div>
-        {role === 'admin' && (
-          <div style={{ display: 'flex', gap: 8 }}>
-            <button className="btn btn-ghost btn-sm" onClick={selectAll}>Все</button>
-            <button className="btn btn-ghost btn-sm" onClick={selectNone}>Нет</button>
-          </div>
-        )}
       </div>
 
-      {/* Vehicle selector */}
+      <div className="period-tabs" style={{ marginBottom: 8 }}>
+        {FILTERS.map(f => (
+          <div key={f.key} className="period-tab" onClick={() => applyFilter(f.key)}>
+            {f.label}
+          </div>
+        ))}
+      </div>
+
       <div className="card">
         <div className="card-title">Транспортные средства</div>
         {vehicles.map(v => (
           <div key={v.id} className="check-row" onClick={() => toggleVehicle(v.id)}>
-            <div className={`check-box ${selected.includes(v.id) ? 'checked' : ''}`}>
+            <div className={"check-box " + (selected.includes(v.id) ? 'checked' : '')}>
               {selected.includes(v.id) && <svg width="12" height="12" viewBox="0 0 12 12"><path d="M2 6l3 3 5-5" stroke="#fff" strokeWidth="2" fill="none" strokeLinecap="round"/></svg>}
             </div>
             <div className="check-label">{v.name}</div>
@@ -74,10 +87,9 @@ export default function Stats() {
         ))}
       </div>
 
-      {/* Period */}
       <div className="period-tabs">
         {PERIODS.map(p => (
-          <div key={p.key} className={`period-tab ${period === p.key ? 'active' : ''}`}
+          <div key={p.key} className={"period-tab " + (period === p.key ? 'active' : '')}
             onClick={() => setPeriod(p.key)}>
             {p.label}
           </div>
@@ -90,7 +102,6 @@ export default function Stats() {
         </div>
       )}
 
-      {/* Results */}
       {loading && <div className="spinner"><div className="spin" /></div>}
       {!loading && data && <StatsCard data={data} />}
       {!loading && !data && <div className="empty"><div className="empty-icon">📊</div><div className="empty-text">Выберите машины</div></div>}
@@ -101,7 +112,6 @@ export default function Stats() {
 function StatsCard({ data: d }) {
   return (
     <>
-      {/* Big numbers */}
       <div className="card">
         <div className="grid3">
           <div className="big-stat">
@@ -118,8 +128,6 @@ function StatsCard({ data: d }) {
           </div>
         </div>
       </div>
-
-      {/* Fuel */}
       <div className="card">
         <div className="card-title">Топливо</div>
         <div className="stat-row"><span className="stat-label">Всего литров</span><b className="stat-value">{fmt(d.totalLitres, 1)} л</b></div>
@@ -129,8 +137,6 @@ function StatsCard({ data: d }) {
         <div className="stat-row"><span className="stat-label">Пробег</span><b className="stat-value">{fmt(d.km, 0)} км</b></div>
         <div className="stat-row"><span className="stat-label">Доля топлива от дохода</span><b className="stat-value">{fmt(d.fuelSharePct, 1)} %</b></div>
       </div>
-
-      {/* Efficiency */}
       <div className="card">
         <div className="card-title">Эффективность</div>
         <div className="stat-row"><span className="stat-label">Литров на 1 занятие</span><b className="stat-value">{fmt(d.litresPerLesson)} л</b></div>
