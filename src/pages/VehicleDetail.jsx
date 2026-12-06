@@ -145,7 +145,8 @@ function HistoryList({ vehicleId, vehicleType, onRefresh }) {
                 <div className="entry-title">
                   {tab === 'lessons'   && lessonLabel(r.lesson_type, vehicleType)}
                   {tab === 'fuels'     && `${fmt(r.litres, 1)} л`}
-                                                    {tab === 'odometers' && `${r.odometer ? Number(r.odometer).toLocaleString('ru-RU') : '—'} км`}
+                  {tab === 'odometers' && `${r.odometer.toLocaleString('ru-RU')} км`}
+                </div>
                 <div className="entry-date">{fmtDate(r.recorded_at)}</div>
               </div>
               <div className="entry-right">
