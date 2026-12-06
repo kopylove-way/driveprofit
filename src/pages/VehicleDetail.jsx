@@ -10,19 +10,181 @@ const PERIODS = [
   { key: 'all',   label: 'Всё время' },
 ]
 
+function today() { return new Date().toISOString().slice(0, 10) }
+function fmtDate(d) {
+  if (!d) return ''
+  return new Date(d).toLocaleDateString('ru-RU', { day: 'numeric', month: 'short', year: 'numeric' })
+}
+function norm(v) { return String(v).replace(',', '.') }
+
+function typeLabel(t) {
+  if (t === VEHICLE_TYPES.CAR_AUTO)   return 'Автомобиль · автомат'
+  if (t === VEHICLE_TYPES.CAR_MANUAL) return 'Автомобиль · механика'
+  return 'Мотоцикл'
+}
+
+function lessonLabel(key, vehicleType) {
+  const lt = LESSON_TYPES[vehicleType]?.find(x => x.key === key)
+  return lt ? lt.label : key
+}
+
+function EditModal({ type, row, vehicleType, onSave, onDelete, onClose }) {
+  const [fields, setFields] = useState(() => {
+    if (type === 'lessons')   return { lesson_type: row.lesson_type, amount: row.amount, recorded_at: row.recorded_at }
+    if (type === 'fuels')     return { litres: row.litres, amount_eur: row.amount_eur, recorded_at: row.recorded_at }
+    if (type === 'odometers') return { odometer: row.odometer, recorded_at: row.recorded_at }
+    return {}
+  })
+  const [loading, setLoading] = useState(false)
+  const [confirmDel, setConfirmDel] = useState(false)
+
+  function set(k, v) { setFields(f => ({ ...f, [k]: v })) }
+
+  async function save() {
+    setLoading(true)
+    let data = {}
+    if (type === 'lessons')   data = { lesson_type: fields.lesson_type, amount: parseFloat(norm(fields.amount)), recorded_at: fields.recorded_at }
+    if (type === 'fuels')     data = { litres: parseFloat(norm(fields.litres)), amount_eur: parseFloat(norm(fields.amount_eur)), recorded_at: fields.recorded_at }
+    if (type === 'odometers') data = { odometer: parseInt(fields.odometer), recorded_at: fields.recorded_at }
+    await supabase.from(type).update(data).eq('id', row.id)
+    setLoading(false)
+    onSave()
+  }
+
+  async function del() {
+    if (!confirmDel) { setConfirmDel(true); return }
+    setLoading(true)
+    await supabase.from(type).delete().eq('id', row.id)
+    setLoading(false)
+    onDelete()
+  }
+
+  const lessonTypes = LESSON_TYPES[vehicleType] || []
+
+  return (
+    <div style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,.7)', zIndex: 1000, display: 'flex', alignItems: 'flex-end' }}
+      onClick={e => e.target === e.currentTarget && onClose()}>
+      <div style={{ background: 'var(--card)', width: '100%', borderRadius: '16px 16px 0 0', padding: '20px 16px 32px', maxHeight: '90vh', overflowY: 'auto' }}>
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 16 }}>
+          <b style={{ fontSize: 17 }}>Редактировать</b>
+          <button onClick={onClose} style={{ background: 'none', border: 'none', color: 'var(--mut)', fontSize: 20, cursor: 'pointer' }}>✕</button>
+        </div>
+        {type === 'lessons' && (
+          <>
+            <div style={{ marginBottom: 12 }}>
+              <div className="card-title">Тип занятия</div>
+              <div className="vehicle-grid">
+                {lessonTypes.map(lt => (
+                  <div key={lt.key} className={`vehicle-chip ${fields.lesson_type === lt.key ? 'selected' : ''}`}
+                    onClick={() => set('lesson_type', lt.key)}>{lt.label}</div>
+                ))}
+              </div>
+            </div>
+            <div className="field"><label>Цена, €</label>
+              <input type="text" inputMode="decimal" value={fields.amount} onChange={e => set('amount', e.target.value)} /></div>
+          </>
+        )}
+        {type === 'fuels' && (
+          <div className="grid2">
+            <div className="field"><label>Литры</label>
+              <input type="text" inputMode="decimal" value={fields.litres} onChange={e => set('litres', e.target.value)} /></div>
+            <div className="field"><label>Сумма, €</label>
+              <input type="text" inputMode="decimal" value={fields.amount_eur} onChange={e => set('amount_eur', e.target.value)} /></div>
+          </div>
+        )}
+        {type === 'odometers' && (
+          <div className="field"><label>Показание одометра, км</label>
+            <input type="number" inputMode="numeric" value={fields.odometer} onChange={e => set('odometer', e.target.value)} /></div>
+        )}
+        <div className="field"><label>Дата</label>
+          <input type="date" value={fields.recorded_at} onChange={e => set('recorded_at', e.target.value)} /></div>
+        <button className="btn btn-primary" onClick={save} disabled={loading} style={{ marginBottom: 10 }}>
+          {loading ? 'Сохранение...' : 'Сохранить'}
+        </button>
+        <button className="btn btn-danger" onClick={del} disabled={loading}>
+          {confirmDel ? '⚠ Точно удалить?' : 'Удалить запись'}
+        </button>
+      </div>
+    </div>
+  )
+}
+
+function HistoryList({ vehicleId, vehicleType, onRefresh }) {
+  const [tab, setTab]         = useState('lessons')
+  const [rows, setRows]       = useState([])
+  const [loading, setLoading] = useState(false)
+  const [editing, setEditing] = useState(null)
+
+  useEffect(() => { load() }, [tab, vehicleId])
+
+  async function load() {
+    setLoading(true)
+    let q
+    if (tab === 'lessons')   q = supabase.from('lessons').select('*').eq('vehicle_id', vehicleId).order('recorded_at', { ascending: false }).limit(50)
+    if (tab === 'fuels')     q = supabase.from('fuels').select('*').eq('vehicle_id', vehicleId).order('recorded_at', { ascending: false }).limit(50)
+    if (tab === 'odometers') q = supabase.from('odometers').select('*').eq('vehicle_id', vehicleId).order('recorded_at', { ascending: false }).limit(50)
+    const { data } = await q
+    setRows(data || [])
+    setLoading(false)
+  }
+
+  return (
+    <div>
+      <div className="period-tabs" style={{ marginBottom: 12 }}>
+        {[['lessons','Занятия'],['fuels','Топливо'],['odometers','Пробег']].map(([k,l]) => (
+          <div key={k} className={`period-tab ${tab === k ? 'active' : ''}`} onClick={() => setTab(k)}>{l}</div>
+        ))}
+      </div>
+      {loading && <div className="spinner"><div className="spin" /></div>}
+      {!loading && rows.length === 0 && <div className="empty"><div className="empty-text">Нет записей</div></div>}
+      {!loading && rows.length > 0 && (
+        <div className="card">
+          {rows.map(r => (
+            <div key={r.id} className="entry-item" onClick={() => setEditing(r)} style={{ cursor: 'pointer' }}>
+              <div className="entry-left">
+                <div className="entry-title">
+                  {tab === 'lessons'   && lessonLabel(r.lesson_type, vehicleType)}
+                  {tab === 'fuels'     && `${fmt(r.litres, 1)} л`}
+                  {tab === 'odometers' && `${r.odometer.toLocaleString('ru-RU')} км`}
+                </div>
+                <div className="entry-date">{fmtDate(r.recorded_at)}</div>
+              </div>
+              <div className="entry-right">
+                {tab === 'lessons'   && <div className="entry-amount">{fmt(r.amount)} €</div>}
+                {tab === 'fuels'     && <div className="entry-amount">{fmt(r.amount_eur)} €</div>}
+                <div style={{ fontSize: 12, color: 'var(--acc)', marginTop: 4 }}>Изменить →</div>
+              </div>
+            </div>
+          ))}
+        </div>
+      )}
+      {editing && (
+        <EditModal
+          type={tab}
+          row={editing}
+          vehicleType={vehicleType}
+          onSave={() => { setEditing(null); load(); onRefresh() }}
+          onDelete={() => { setEditing(null); load(); onRefresh() }}
+          onClose={() => setEditing(null)}
+        />
+      )}
+    </div>
+  )
+}
+
 export default function VehicleDetail({ vehicleId, onBack }) {
   const { user } = useAuth()
   const vehicle = getVehicle(vehicleId)
-  const [period, setPeriod]   = useState('month')
-  const [stats, setStats]     = useState(null)
-  const [loading, setLoading] = useState(true)
-  const [tab, setTab]         = useState('stats')
+  const [period, setPeriod]     = useState('month')
+  const [stats, setStats]       = useState(null)
+  const [loading, setLoading]   = useState(true)
+  const [tab, setTab]           = useState('stats')
   const [photoUrl, setPhotoUrl] = useState(null)
   const [uploadingPhoto, setUploadingPhoto] = useState(false)
-  const [lastOdo, setLastOdo] = useState(null)
+  const [lastOdo, setLastOdo]   = useState(null)
   const fileRef = useRef()
 
-  useEffect(() => { loadStats() }, [period])
+  useEffect(() => { loadStats() }, [period, vehicleId])
   useEffect(() => { loadPhoto(); loadLastOdo() }, [vehicleId])
 
   async function loadStats() {
@@ -81,11 +243,9 @@ export default function VehicleDetail({ vehicleId, onBack }) {
 
       <div className="card" style={{ padding: 0, overflow: 'hidden', marginBottom: 12 }}>
         {photoUrl ? (
-          <img src={photoUrl} alt={vehicle.name}
-            style={{ width: '100%', height: 180, objectFit: 'cover', display: 'block' }} />
+          <img src={photoUrl} alt={vehicle.name} style={{ width: '100%', height: 180, objectFit: 'cover', display: 'block' }} />
         ) : (
-          <div style={{ height: 120, display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'var(--mut)', flexDirection: 'column', gap: 8 }}>
-            <svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0110 0v4"/></svg>
+          <div style={{ height: 100, display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'var(--mut)', flexDirection: 'column', gap: 6 }}>
             <span style={{ fontSize: 13 }}>Фото не добавлено</span>
           </div>
         )}
@@ -110,10 +270,11 @@ export default function VehicleDetail({ vehicleId, onBack }) {
 
       <div className="period-tabs" style={{ marginBottom: 12 }}>
         {[
-          { key: 'stats',  label: '📊 Сводка' },
-          { key: 'lesson', label: '🎓 Занятие' },
-          { key: 'fuel',   label: '⛽ Топливо' },
-          { key: 'odo',    label: '📍 Пробег' },
+          { key: 'stats',   label: '📊 Сводка' },
+          { key: 'lesson',  label: '🎓 Занятие' },
+          { key: 'fuel',    label: '⛽ Топливо' },
+          { key: 'odo',     label: '📍 Пробег' },
+          { key: 'history', label: '📋 История' },
         ].map(t => (
           <div key={t.key} className={`period-tab ${tab === t.key ? 'active' : ''}`}
             onClick={() => setTab(t.key)}>{t.label}</div>
@@ -132,9 +293,10 @@ export default function VehicleDetail({ vehicleId, onBack }) {
           {!loading && stats && <VehicleStats data={stats} />}
         </>
       )}
-      {tab === 'lesson' && <AddLessonForm vehicleId={vehicleId} vehicle={vehicle} userId={user.id} onSaved={loadStats} />}
-      {tab === 'fuel'   && <AddFuelForm vehicleId={vehicleId} userId={user.id} onSaved={loadStats} />}
-      {tab === 'odo'    && <AddOdoForm vehicleId={vehicleId} userId={user.id} onSaved={() => { loadStats(); loadLastOdo() }} lastOdo={lastOdo} />}
+      {tab === 'lesson'  && <AddLessonForm vehicleId={vehicleId} vehicle={vehicle} userId={user.id} onSaved={loadStats} />}
+      {tab === 'fuel'    && <AddFuelForm vehicleId={vehicleId} userId={user.id} onSaved={loadStats} />}
+      {tab === 'odo'     && <AddOdoForm vehicleId={vehicleId} userId={user.id} onSaved={() => { loadStats(); loadLastOdo() }} lastOdo={lastOdo} />}
+      {tab === 'history' && <HistoryList vehicleId={vehicleId} vehicleType={vehicle.type} onRefresh={loadStats} />}
     </div>
   )
 }
@@ -187,7 +349,7 @@ function AddLessonForm({ vehicleId, vehicle, userId, onSaved }) {
     setLoading(true); setError('')
     const rows = Array.from({ length: Math.max(1, parseInt(qty) || 1) }, () => ({
       vehicle_id: Number(vehicleId), lesson_type: type,
-      amount: parseFloat(price.replace(',', '.')), recorded_at: date, instructor_id: userId,
+      amount: parseFloat(norm(price)), recorded_at: date, instructor_id: userId,
     }))
     const { error: err } = await supabase.from('lessons').insert(rows)
     if (err) setError(err.message)
@@ -229,7 +391,6 @@ function AddFuelForm({ vehicleId, userId, onSaved }) {
   const [loading, setLoading] = useState(false)
   const [ok, setOk]         = useState(false)
   const [error, setError]   = useState('')
-  function norm(v) { return v.replace(',', '.') }
 
   async function submit(e) {
     e.preventDefault()
@@ -305,16 +466,4 @@ function AddOdoForm({ vehicleId, userId, onSaved, lastOdo }) {
       </div>
     </form>
   )
-}
-
-function typeLabel(t) {
-  if (t === VEHICLE_TYPES.CAR_AUTO)   return 'Автомобиль · автомат'
-  if (t === VEHICLE_TYPES.CAR_MANUAL) return 'Автомобиль · механика'
-  return 'Мотоцикл'
-}
-
-function today() { return new Date().toISOString().slice(0, 10) }
-function fmtDate(d) {
-  if (!d) return ''
-  return new Date(d).toLocaleDateString('ru-RU', { day: 'numeric', month: 'short', year: 'numeric' })
 }
