@@ -19,7 +19,7 @@ const FILTERS = [
   { key: 'moto',   label: 'Мотоциклы' },
 ]
 
-export default function Stats() {
+export default function Stats({ onOpen }) {
   const { role } = useAuth()
   const vehicles = getAccessibleVehicles(role)
 
@@ -78,11 +78,17 @@ export default function Stats() {
       <div className="card">
         <div className="card-title">Транспортные средства</div>
         {vehicles.map(v => (
-          <div key={v.id} className="check-row" onClick={() => toggleVehicle(v.id)}>
-            <div className={"check-box " + (selected.includes(v.id) ? 'checked' : '')}>
+          <div key={v.id} className="check-row">
+            <div className={`check-box ${selected.includes(v.id) ? 'checked' : ''}`}
+              onClick={() => toggleVehicle(v.id)}>
               {selected.includes(v.id) && <svg width="12" height="12" viewBox="0 0 12 12"><path d="M2 6l3 3 5-5" stroke="#fff" strokeWidth="2" fill="none" strokeLinecap="round"/></svg>}
             </div>
-            <div className="check-label">{v.name}</div>
+            <div className="check-label" onClick={() => toggleVehicle(v.id)}>{v.name}</div>
+            <button className="btn btn-ghost btn-sm"
+              onClick={() => onOpen && onOpen(v.id)}
+              style={{ padding: '5px 12px', fontSize: 13, flexShrink: 0 }}>
+              Открыть
+            </button>
           </div>
         ))}
       </div>
